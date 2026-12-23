@@ -1,1 +1,13 @@
+name: iOS ipa
 
+on:
+  workflow_dispatch:
+    inputs:
+      configuration:
+        description: "Build configuration"
+        required: false
+        default: "Release"
+      export_method:
+        description: "Export method (ad-hoc, app-store, development, enterprise)"
+        required: false
+        default: "ad-hoc"
