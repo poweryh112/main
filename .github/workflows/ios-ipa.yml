@@ -8,6 +8,15 @@ on:
         required: false
         default: "Release"
       export_method:
-        description: "Export method (ad-hoc, app-store, development, enterprise)"
+        description: "Export method"
         required: false
         default: "ad-hoc"
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: List project files
+        run: ls -la gyeotbom-main
