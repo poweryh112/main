@@ -2,12 +2,102 @@ name: iOS ipa
 
 on:
   workflow_dispatch:
+    inputs:
+      build_mode:
+        description: "no-codesign (verify first) or ipa (signed export)"
+        required: false
+        default: "no-codesign"
+      export_method:
+        description: "Export method (app-store, ad-hoc, development, enterprise)"
+        required: false
+        default: "ad-hoc"
 
 jobs:
   build-ipa:
     runs-on: macos-latest
+    env:
+      FLUTTER_DIR: gyeotbom-main
+      TEAM_ID: YOUR_TEAM_ID
+      BUNDLE_ID: com.example.yourapp
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-      - name: Check project folder
-        run: ls -la gyeotbom-main
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Inspect ios folder and install dependencies
+        run: |
+          set -e
+          cd "${{ env.FLUTTER_DIR }}"
+          ls -la ios
+          flutter pub get
+
+      - name: Verify iOS build without signing
+        if: inputs.build_mode == 'no-codesign'
+        run: |
+          set -e
+          cd "${{ env.FLUTTER_DIR }}"
+          flutter build ios --release --no-codesign
+
+      - name: Install Apple certificate and provisioning profile
+        if: inputs.build_mode == 'ipa'
+        env:
+          BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
+          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+          PROVISION_PROFILE_BASE64: ${{ secrets.PROVISION_PROFILE_BASE64 }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+        run: |
+          set -e
+          KEYCHAIN_PATH="$RUNNER_TEMP/build.keychain-db"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+
+          echo "$BUILD_CERTIFICATE_BASE64" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN_PATH" -P "$P12_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          security list-keychain -d user -s "$KEYCHAIN_PATH" $(security list-keychain -d user | tr -d '"')
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          echo "$PROVISION_PROFILE_BASE64" | base64 --decode > "$HOME/Library/MobileDevice/Provisioning Profiles/build.mobileprovision"
+
+      - name: Create ExportOptions.plist
+        if: inputs.build_mode == 'ipa'
+        run: |
+          cat << EOF > "$RUNNER_TEMP/ExportOptions.plist"
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>${{ inputs.export_method }}</string>
+            <key>signingStyle</key>
+            <string>manual</string>
+            <key>teamID</key>
+            <string>${{ env.TEAM_ID }}</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>${{ env.BUNDLE_ID }}</key>
+              <string>Your Provisioning Profile Name</string>
+            </dict>
+          </dict>
+          </plist>
+          EOF
+
+      - name: Build signed IPA
+        if: inputs.build_mode == 'ipa'
+        run: |
+          set -e
+          cd "${{ env.FLUTTER_DIR }}"
+          flutter build ipa --release --export-options-plist="$RUNNER_TEMP/ExportOptions.plist"
+
+      - name: Upload IPA artifact
+        if: inputs.build_mode == 'ipa'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-ipa
+          path: gyeotbom-main/build/ios/ipa/*.ipa
