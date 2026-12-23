@@ -17,6 +17,9 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Check iOS changes
+        run: test -f ios/Podfile || { echo "::error::ios/Podfile is missing"; exit 1; }
+
       - run: flutter pub get
 
       - run: flutter build ios --release --no-codesign
