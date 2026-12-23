@@ -1,0 +1,13 @@
+name: iOS ipa
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Check project folder
+        run: ls -la gyeotbom-main
