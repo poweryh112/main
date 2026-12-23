@@ -2,15 +2,6 @@ name: iOS ipa
 
 on:
   workflow_dispatch:
-    inputs:
-      configuration:
-        description: "Build configuration"
-        required: false
-        default: "Release"
-      export_method:
-        description: "Export method"
-        required: false
-        default: "ad-hoc"
 
 jobs:
   build-ipa:
@@ -18,5 +9,5 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-      - name: List project files
+      - name: Check project folder
         run: ls -la gyeotbom-main
