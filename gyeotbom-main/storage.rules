@@ -1,0 +1,13 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /emergency_media/{userUid}/{fileName} {
+      allow create: if request.auth != null
+        && request.auth.uid == userUid
+        && fileName.matches('^[A-Za-z0-9_-]{12,80}\\.jpg$')
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType == 'image/jpeg';
+      allow read, update, delete: if false;
+    }
+  }
+}

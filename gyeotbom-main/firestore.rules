@@ -1,0 +1,62 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+
+    match /guardian_invites/{code} {
+      allow create: if signedIn()
+        && request.resource.data.created_by == request.auth.uid
+        && request.resource.data.creator_phone == request.auth.token.phone_number
+        && request.resource.data.target_phone is string
+        && request.resource.data.status == 'PENDING'
+        && request.resource.data.expires_at is timestamp
+        && request.resource.data.expires_at > request.time;
+      allow get: if signedIn()
+        && (resource.data.created_by == request.auth.uid
+          || resource.data.target_phone == request.auth.token.phone_number);
+      allow list: if false;
+      allow update: if signedIn()
+        && resource.data.target_phone == request.auth.token.phone_number
+        && resource.data.status == 'PENDING'
+        && request.resource.data.status == 'ACCEPTED'
+        && request.resource.data.accepted_by == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'accepted_by', 'accepted_at']);
+      allow delete: if false;
+    }
+
+    match /care_links/{linkId} {
+      allow read: if signedIn()
+        && (resource.data.user_uid == request.auth.uid
+          || resource.data.guardian_uid == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.guardian_uid == request.auth.uid
+        && request.resource.data.status == 'ACTIVE'
+        && request.resource.data.invite_code is string
+        && existsAfter(/databases/$(database)/documents/guardian_invites/$(request.resource.data.invite_code))
+        && getAfter(/databases/$(database)/documents/guardian_invites/$(request.resource.data.invite_code)).data.status == 'ACCEPTED'
+        && getAfter(/databases/$(database)/documents/guardian_invites/$(request.resource.data.invite_code)).data.accepted_by == request.auth.uid
+        && getAfter(/databases/$(database)/documents/guardian_invites/$(request.resource.data.invite_code)).data.created_by == request.resource.data.user_uid
+        && getAfter(/databases/$(database)/documents/guardian_invites/$(request.resource.data.invite_code)).data.target_phone == request.auth.token.phone_number;
+      allow update, delete: if false;
+    }
+
+    match /send_logs/{logId} {
+      allow create: if signedIn() && request.resource.data.user_id == request.auth.uid;
+      allow read: if signedIn() && resource.data.user_id == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /emergency_events/{eventId} {
+      allow read: if signedIn()
+        && (resource.data.user_uid == request.auth.uid
+          || request.auth.uid in resource.data.guardian_uids);
+      allow write: if false;
+    }
+
+    // Link tokens are only checked by the Admin SDK callable/HTTP functions.
+    match /emergency_media_access/{tokenHash} {
+      allow read, write: if false;
+    }
+  }
+}

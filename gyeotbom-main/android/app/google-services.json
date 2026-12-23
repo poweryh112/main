@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "164445347202",
+    "project_id": "gyeotbom-e20ac",
+    "storage_bucket": "gyeotbom-e20ac.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:164445347202:android:7e4c316d0b84cf716e839b",
+        "android_client_info": {
+          "package_name": "com.highfive.gyeotbom"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCP7HlllfFWu1OYU0iYXcm0UXDmuSSSrCg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
